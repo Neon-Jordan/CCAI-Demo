@@ -93,7 +93,7 @@ const CanvasSection = ({ section, sectionKey, isExpanded, onToggle }) => {
 
 const CanvasPage = ({ user, authToken, onNavigateToChat, onSignOut }) => {
   const { config } = useAppConfig();
-  const appName = config?.app_settings?.app_name || 'Advisory Panel';
+  const appName = config?.canvas?.page_title || config?.app?.title || 'Degree Progress Canvas';
   const [canvasData, setCanvasData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -459,7 +459,7 @@ const CanvasPage = ({ user, authToken, onNavigateToChat, onSignOut }) => {
             <FileText className="canvas-title-icon" />
             {appName} Canvas
           </h1>
-          <p className="canvas-subtitle">Your research progress at a glance</p>
+          <p className="canvas-subtitle">{config?.canvas?.subtitle || 'Your academic plan at a glance'}</p>
         </div>
       </div>
 

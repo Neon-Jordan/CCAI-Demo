@@ -16,6 +16,8 @@ const EnhancedChatInput = ({
   responseMode = 'panel',
   onResponseModeChange,
   ensureSessionId,
+  disableUpload = false,
+  disableVoice = false,
 }) => {
   const [inputMessage, setInputMessage] = useState('');
   const [showUpload, setShowUpload] = useState(false);
@@ -276,6 +278,7 @@ const EnhancedChatInput = ({
         <div className="controls-row">
           {/* Left - File Controls */}
           <div className="file-controls">
+            {!disableUpload && (
             <button
               ref={uploadBtnRef}
               onClick={toggleUpload}
@@ -286,8 +289,9 @@ const EnhancedChatInput = ({
               <Paperclip size={16} />
               <span>Add documents</span>
             </button>
+            )}
             
-            {uploadedDocuments.length > 0 && (
+            {!disableUpload && uploadedDocuments.length > 0 && (
               <button
                 onClick={toggleDocuments}
                 className={`view-docs-btn ${showDocuments ? 'active' : ''}`}
@@ -358,6 +362,7 @@ const EnhancedChatInput = ({
 
           {/* Right - Mic + Send */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {!disableVoice && (
             <button
               onClick={toggleRecording}
               disabled={isTranscribing}
@@ -377,6 +382,7 @@ const EnhancedChatInput = ({
             >
               {isTranscribing ? <Loader2 size={16} className="spinning" /> : isRecording ? <MicOff size={16} /> : <Mic size={16} />}
             </button>
+            )}
             <button
               onClick={handleSend}
               disabled={!canSend}

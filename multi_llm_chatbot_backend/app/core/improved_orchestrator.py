@@ -4,6 +4,7 @@ from app.core.session_manager import ConversationContext, get_session_manager
 from app.core.context_manager import get_context_manager
 from app.core.rag_manager import get_rag_manager
 from app.config import get_settings
+from app.core.guest import format_profile_prefix
 from app.llm.llm_client import LLMClient, ToolCallResult
 from app.tools import get_tool_definitions, get_tool_executor
 
@@ -799,6 +800,7 @@ When analyzing the document context:
         
         # Check if we actually have meaningful document content
         has_documents = bool(document_context and document_context.strip() and len(document_context.strip()) > 50)
+        profile_prefix = format_profile_prefix(session)
         
         # Build the system message with proper document awareness
         if has_documents:
@@ -807,7 +809,7 @@ When analyzing the document context:
             doc_list = ", ".join(uploaded_docs) if uploaded_docs else "uploaded documents"
             
             system_message = f"""{persona.system_prompt}
-
+{profile_prefix}
     CURRENT SESSION CONTEXT:
     The student has uploaded the following documents: {doc_list}
 
@@ -826,7 +828,7 @@ When analyzing the document context:
         else:
             # NO DOCUMENTS - Explicitly tell persona not to reference documents
             system_message = f"""{persona.system_prompt}
-
+{profile_prefix}
     IMPORTANT: The student has NOT uploaded any documents yet. Do not reference any specific documents, files, or assume you have access to their research materials.
 
     If they mention "my document," "my dissertation," "my proposal," etc., you should:

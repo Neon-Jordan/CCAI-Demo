@@ -15,7 +15,12 @@ from app.core.auth import get_current_active_user
 from app.config import get_settings
 from app.core.bootstrap import chat_orchestrator, get_llm_client
 from app.core.database import get_database
-from app.core.persona_filter import get_available_persona_ids
+from app.core.guest import (
+    apply_student_profile_to_session,
+    assert_guest_can_send_message,
+    increment_guest_message_usage,
+)
+from app.core.persona_filter import get_available_persona_ids, resolve_user_disabled
 from app.core.session_manager import get_session_manager
 from app.models.user import PersistMessage, ReplyToRef, User
 
@@ -136,8 +141,11 @@ async def chat_stream(
 
     async def _event_generator():
         try:
+            assert_guest_can_send_message(current_user)
+            active_user = await increment_guest_message_usage(current_user)
+
             # Resolve per-user LLM clients from their stored config
-            llm_clients = resolve_llm_clients(current_user)
+            llm_clients = resolve_llm_clients(active_user)
             orchestrator_llm = llm_clients["orchestrator"]
             persona_llms = llm_clients["personas"]
 
@@ -154,6 +162,7 @@ async def chat_stream(
                 sid = await get_or_create_session_for_request_async(request)
 
             session = session_manager.get_session(sid)
+            apply_student_profile_to_session(session, active_user)
 
             # Append user message to in-memory session and persist to MongoDB
             response_group_id = str(ObjectId())
@@ -223,15 +232,23 @@ async def chat_stream(
                 return
 
             # Filter personas by system whitelist and user preferences
+            persona_cfg = get_settings().personas
+            registered_ids = chat_orchestrator.list_personas()
+            effective_disabled = resolve_user_disabled(
+                current_user.disabled_advisors,
+                registered_ids,
+                persona_cfg.default_enabled_advisors,
+            )
             available = get_available_persona_ids(
-                registered_ids=chat_orchestrator.list_personas(),
-                system_allowed=get_settings().personas.allowed_advisors,
-                user_disabled=current_user.disabled_advisors,
+                registered_ids=registered_ids,
+                system_allowed=persona_cfg.allowed_advisors,
+                user_disabled=effective_disabled,
             )
 
             # Get personas most relevant to the current session
             top_personas = await chat_orchestrator.get_top_personas(
                 session_id=sid,
+                k=persona_cfg.routing_top_k,
                 allowed_ids=available,
                 llm_client=orchestrator_llm,
             )
@@ -522,6 +539,7 @@ async def switch_to_chat(
         
         # Get the loaded session
         session = session_manager.get_session(memory_session_id)
+        apply_student_profile_to_session(session, current_user)
         
         # Verify document access after loading
         rag_stats = session.get_rag_stats()
@@ -708,6 +726,9 @@ async def reply_to_advisor(
 ):
     """Reply to a specific advisor with proper context - UPDATED"""
     try:
+        assert_guest_can_send_message(current_user)
+        active_user = await increment_guest_message_usage(current_user)
+
         if reply.advisor_id not in chat_orchestrator.personas:
             raise HTTPException(status_code=404, detail=f"Advisor '{reply.advisor_id}' not found")
 
@@ -718,6 +739,7 @@ async def reply_to_advisor(
             session_id = await get_or_create_session_for_request_async(request)
         
         session = session_manager.get_session(session_id)
+        apply_student_profile_to_session(session, active_user)
 
         if reply.chat_session_id:
             await persist_message(
@@ -746,7 +768,7 @@ async def reply_to_advisor(
         if original_message:
             contextual_input = f"[Replying to your previous message: '{original_message[:100]}...'] {reply.user_input}"
         
-        llm_clients = resolve_llm_clients(current_user)
+        llm_clients = resolve_llm_clients(active_user)
         advisor_llm = (llm_clients["personas"] or {}).get(reply.advisor_id)
 
         result = await chat_orchestrator.chat_with_persona(

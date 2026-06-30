@@ -7,12 +7,17 @@ from bson import ObjectId
 from app.models.user import User
 from app.models.phd_canvas import PhdCanvas, CanvasResponse, UpdateCanvasRequest
 from app.core.auth import get_current_active_user
+from app.core.guest import assert_guest_feature_allowed
 from app.core.database import get_database
 
 from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+def _canvas_user(current_user: User = Depends(get_current_active_user)) -> User:
+    assert_guest_feature_allowed(current_user, "canvas")
+    return current_user
 
 # Request/Response models
 class CanvasStatsResponse(BaseModel):
@@ -39,7 +44,7 @@ def get_canvas_manager():
 
 @router.get("/phd-canvas", response_model=CanvasResponse)
 async def get_phd_canvas(
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(_canvas_user)
 ):
     """Get the user's PhD Canvas, creating it if it doesn't exist"""
     try:
@@ -70,7 +75,7 @@ async def get_phd_canvas(
 async def update_phd_canvas(
     request: UpdateCanvasRequest,
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(_canvas_user)
 ):
     """Update the PhD Canvas with latest insights from chat sessions"""
     try:
@@ -113,7 +118,7 @@ async def update_phd_canvas(
 
 @router.get("/phd-canvas/stats", response_model=CanvasStatsResponse)
 async def get_canvas_stats(
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(_canvas_user)
 ):
     """Get statistics about the user's PhD Canvas"""
     try:
@@ -139,7 +144,7 @@ async def get_canvas_stats(
 
 @router.get("/phd-canvas/print", response_model=PrintCanvasResponse)
 async def get_print_canvas(
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(_canvas_user)
 ):
     """Get PhD Canvas formatted for printing"""
     try:
@@ -165,7 +170,7 @@ async def get_print_canvas(
 @router.post("/phd-canvas/auto-update")
 async def trigger_auto_update(
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(_canvas_user)
 ):
     """Trigger automatic canvas update (typically called when user opens canvas page)"""
     try:
@@ -251,7 +256,7 @@ async def trigger_auto_update(
 
 @router.delete("/phd-canvas")
 async def delete_canvas(
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(_canvas_user)
 ):
     """Delete the user's PhD Canvas"""
     try:
@@ -273,7 +278,7 @@ async def delete_canvas(
 @router.get("/phd-canvas/refresh")
 async def refresh_canvas_data(
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(_canvas_user)
 ):
     """Force refresh canvas with full update from all chats"""
     try:

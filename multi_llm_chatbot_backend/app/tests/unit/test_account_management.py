@@ -175,6 +175,30 @@ class TestUpdateProfile(unittest.TestCase):
         self.assertEqual(result.firstName, "Alice")
         self.assertEqual(result.lastName, "Smith")
 
+    def test_update_academic_profile(self, mock_get_db):
+        user = _make_fake_user()
+        updated_doc = {
+            **user.model_dump(by_alias=True),
+            "academicStage": "sophomore",
+            "researchArea": "Computer Science",
+        }
+        db = _mock_db()
+        db.users.find_one = AsyncMock(return_value=updated_doc)
+        mock_get_db.return_value = db
+
+        body = UpdateProfileRequest(
+            academic_stage="sophomore",
+            research_area="Computer Science",
+        )
+        result = asyncio.run(update_profile(body=body, current_user=user))
+
+        db.users.update_one.assert_called_once_with(
+            {"_id": user.id},
+            {"$set": {"academicStage": "sophomore", "researchArea": "Computer Science"}},
+        )
+        self.assertEqual(result.academicStage, "sophomore")
+        self.assertEqual(result.researchArea, "Computer Science")
+
     def test_empty_body_rejected(self, mock_get_db):
         with self.assertRaises(ValidationError) as ctx:
             UpdateProfileRequest()

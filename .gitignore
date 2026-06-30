@@ -28,3 +28,6 @@ phd-advisor-frontend/firebase.json
 
 # Cursor docs
 .cursor/
+
+# Local dev overrides
+local_dev_config.yaml

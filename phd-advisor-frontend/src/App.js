@@ -16,44 +16,63 @@ export const TESTING_ONBOARDING = process.env.REACT_APP_TESTING_ONBOARDING === '
 function App() {
   const [currentView, setCurrentView] = useState('home');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
   const [user, setUser] = useState(null);
   const [authToken, setAuthToken] = useState(null);
 
-  // Check for existing authentication on app start
+  const clearGuestStorage = () => {
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('user');
+    sessionStorage.removeItem('authToken');
+    sessionStorage.removeItem('user');
+    sessionStorage.removeItem('profileIntakeSkipped');
+  };
+
+  // Restore registered users only — guest demos always start from the homepage CTA
   useEffect(() => {
     const token = localStorage.getItem('authToken');
     const userData = localStorage.getItem('user');
-    
+
     if (token && userData) {
       try {
         const parsedUser = JSON.parse(userData);
+        if (parsedUser.is_guest) {
+          clearGuestStorage();
+          return;
+        }
         setAuthToken(token);
         setUser(parsedUser);
         setIsAuthenticated(true);
+        setIsGuest(false);
         setCurrentView('chat');
       } catch (error) {
-        // Clear invalid data
-        localStorage.removeItem('authToken');
-        localStorage.removeItem('user');
+        clearGuestStorage();
       }
+    } else {
+      // Drop stale guest sessions from prior builds that used localStorage
+      clearGuestStorage();
     }
   }, []);
 
-  const navigateToAuth = () => {
-    setCurrentView('auth');
+  const navigateToAuth = (signup = false) => {
+    setCurrentView(signup ? 'auth-signup' : 'auth');
   };
 
   const navigateToCanvas = () => {
-    setCurrentView('canvas');
+    if (!isGuest) {
+      setCurrentView('canvas');
+    }
   };
 
   const navigateToChat = () => {
     setCurrentView('chat');
   };
 
-  
-
   const navigateToHome = () => {
+    if (isGuest) {
+      handleSignOut();
+      return;
+    }
     setCurrentView('home');
   };
 
@@ -61,22 +80,41 @@ function App() {
     setUser(userData);
     setAuthToken(token);
     setIsAuthenticated(true);
+    setIsGuest(!!userData.is_guest);
     setCurrentView('chat');
+  };
+
+  const startGuestSession = async () => {
+    const response = await fetch(`${process.env.REACT_APP_API_URL}/auth/guest`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || 'Guest demo is not available right now.');
+    }
+    const data = await response.json();
+    sessionStorage.setItem('authToken', data.access_token);
+    sessionStorage.setItem('user', JSON.stringify(data.user));
+    handleAuthSuccess(data.user, data.access_token);
   };
 
   const handleUserUpdate = (updatedUser) => {
     setUser(updatedUser);
-    localStorage.setItem('user', JSON.stringify(updatedUser));
+    setIsGuest(!!updatedUser.is_guest);
+    const storage = updatedUser.is_guest ? sessionStorage : localStorage;
+    storage.setItem('user', JSON.stringify(updatedUser));
   };
 
   const handleSignOut = () => {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('user');
+    clearGuestStorage();
     setUser(null);
     setAuthToken(null);
     setIsAuthenticated(false);
+    setIsGuest(false);
     setCurrentView('home');
   };
+
+  const showAuth = currentView === 'auth' || currentView === 'auth-signup';
 
   return (
     <AppConfigProvider>
@@ -84,15 +122,22 @@ function App() {
         <div className="App">
           {currentView === 'home' && (
             <HomePage
-              onNavigateToChat={isAuthenticated ? navigateToChat : navigateToAuth}
+              onTryGuest={startGuestSession}
+              onNavigateToAuth={() => navigateToAuth(false)}
+              onNavigateToSignup={() => navigateToAuth(true)}
+              onNavigateToChat={navigateToChat}
               isAuthenticated={isAuthenticated}
+              isGuest={isGuest}
             />
           )}
-          {currentView === 'auth' && (
-            <AuthPage onAuthSuccess={handleAuthSuccess} />
+          {showAuth && (
+            <AuthPage
+              onAuthSuccess={handleAuthSuccess}
+              initialSignup={currentView === 'auth-signup'}
+            />
           )}
-          {currentView === 'canvas' && isAuthenticated && (
-            <CanvasPage 
+          {currentView === 'canvas' && isAuthenticated && !isGuest && (
+            <CanvasPage
               user={user}
               authToken={authToken}
               onNavigateToChat={navigateToChat}
@@ -103,13 +148,14 @@ function App() {
             <ChatPage
               user={user}
               authToken={authToken}
+              isGuest={isGuest}
               onNavigateToHome={navigateToHome}
               onNavigateToCanvas={navigateToCanvas}
+              onNavigateToSignup={() => navigateToAuth(true)}
               onSignOut={handleSignOut}
               onUserUpdate={handleUserUpdate}
             />
           )}
-          {/* Global help center — listens for the 'open-user-guide' event */}
           <UserGuide />
         </div>
       </ThemeProvider>

@@ -11,6 +11,7 @@ from app.core.session_manager import get_session_manager
 from app.core.bootstrap import chat_orchestrator
 from app.api.routes.chat_sessions import persist_message
 from app.core.auth import get_current_active_user
+from app.core.guest import assert_guest_feature_allowed
 from app.core.database import get_database
 from app.models.user import PersistMessage, User
 from bson import ObjectId
@@ -162,6 +163,7 @@ async def upload_document(
     current_user: User = Depends(get_current_active_user)  # ADDED: Require authentication
 ):
     try:
+        assert_guest_feature_allowed(current_user, "upload")
         if chat_session_id:
             # If uploading to a specific chat, use chat_{id} format
             session_id = f"chat_{chat_session_id}"

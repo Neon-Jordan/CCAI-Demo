@@ -60,9 +60,11 @@ def _mock_db():
     return db
 
 
-def _mock_settings(allowed_advisors=None):
+def _mock_settings(allowed_advisors=None, default_enabled=None):
     settings = MagicMock()
     settings.personas.allowed_advisors = allowed_advisors
+    settings.personas.default_enabled_advisors = default_enabled
+    settings.personas.routing_top_k = 3
     return settings
 
 
@@ -84,6 +86,18 @@ class TestGetAdvisorPreferences(unittest.TestCase):
 
         self.assertIsNone(result.disabled_advisors)
         self.assertEqual(result.available_advisors, ALL_IDS)
+
+    def test_returns_config_defaults_when_no_prefs_set(self, mock_orch, mock_settings):
+        mock_orch.list_personas.return_value = ALL_IDS
+        mock_settings.return_value = _mock_settings(
+            default_enabled=["pragmatist", "methodologist"],
+        )
+
+        user = _make_fake_user()
+        result = asyncio.run(get_advisor_preferences(current_user=user))
+
+        self.assertEqual(result.disabled_advisors, ["theorist"])
+        self.assertEqual(result.available_advisors, ["pragmatist", "methodologist"])
 
     def test_returns_disabled_list(self, mock_orch, mock_settings):
         mock_orch.list_personas.return_value = ALL_IDS
@@ -166,6 +180,23 @@ class TestUpdateAdvisorPreferences(unittest.TestCase):
             {"$set": {"disabled_advisors": None}},
         )
         self.assertIsNone(result.disabled_advisors)
+
+    def test_null_reset_applies_config_defaults_in_response(self, mock_orch, mock_settings, mock_get_db):
+        mock_orch.list_personas.return_value = ALL_IDS
+        mock_settings.return_value = _mock_settings(
+            default_enabled=["pragmatist", "methodologist"],
+        )
+        db = _mock_db()
+        mock_get_db.return_value = db
+
+        user = _make_fake_user(disabled_advisors=["theorist"])
+        body = AdvisorPreferencesRequest(disabled_advisors=None)
+        result = asyncio.run(
+            update_advisor_preferences(body=body, current_user=user)
+        )
+
+        self.assertEqual(result.disabled_advisors, ["theorist"])
+        self.assertEqual(result.available_advisors, ["pragmatist", "methodologist"])
 
     def test_empty_list_accepted(self, mock_orch, mock_settings, mock_get_db):
         mock_orch.list_personas.return_value = ALL_IDS

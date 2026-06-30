@@ -96,10 +96,38 @@ onboarding:
       icon: "Paperclip"
     - title: "Track your progress on a structured canvas"
       icon: "BarChart3"
+  tour_title: "Degree Progress Canvas"
+  tour_body: "A dashboard view of your college journey — courses, advising insights, next steps, all in one place."
 
 canvas:
-  tour_title: "Academic Progress Canvas"
-  tour_body: "A dashboard view of your college journey -- courses, milestones, next steps, all in one place."
+  page_title: "Degree Progress Canvas"
+  subtitle: "Your academic plan at a glance"
+
+# Guest demo mode (sales / try-before-signup). Safe default: disabled.
+guest:
+  enabled: false
+  max_messages: 15
+  jwt_expiry_hours: 24
+  signup_prompt_after_messages: 5
+  disabled_features:
+    - canvas
+    - voice
+    - upload
+  sample_profile:
+    academic_stage: sophomore
+    research_area: Computer Science
+    institution: CU Boulder
+
+profile_intake:
+  title: "Quick personalization"
+  subtitle: "Tell us a bit about you so your advisors can tailor their guidance."
+  grade_levels:
+    - { value: "incoming-freshman", label: "Incoming Freshman" }
+    - { value: "freshman", label: "Freshman" }
+    - { value: "sophomore", label: "Sophomore" }
+    - { value: "junior", label: "Junior" }
+    - { value: "senior", label: "Senior" }
+    - { value: "other", label: "Other" }
 
 # -- Personas ----------------------------------------------------------------
 
@@ -115,6 +143,13 @@ personas:
       - `### Next step` -- one imperative sentence.
     - Use `###` for headings, `-` for bullets (no unicode bullets), keep number text on the same line (e.g., `1. Do X`).
     - Insert one blank line between blocks.
+
+  routing_top_k: 3
+  default_enabled_advisors:
+    - academic_planner
+    - career_coach
+    - study_strategist
+    - wellness_advisor
 
   items:
     - id: academic_planner

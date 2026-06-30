@@ -30,7 +30,19 @@ const disabledArrayToObj = (arr) =>
     : {};
 
 const getAuthToken = () => {
-  try { return localStorage.getItem('authToken'); } catch { return null; }
+  try {
+    return localStorage.getItem('authToken') || sessionStorage.getItem('authToken');
+  } catch { return null; }
+};
+
+const buildDefaultDisabledFromConfig = (personaItems, defaultEnabled) => {
+  if (!Array.isArray(defaultEnabled) || defaultEnabled.length === 0) return null;
+  const enabled = new Set(defaultEnabled);
+  const disabled = {};
+  for (const p of personaItems || []) {
+    if (!enabled.has(p.id)) disabled[p.id] = true;
+  }
+  return disabled;
 };
 
 /**
@@ -181,7 +193,19 @@ export const AppConfigProvider = ({ children }) => {
   // Reconcile local state with whatever the backend returns (it is the source
   // of truth; it also distinguishes "no prefs / null" from an explicit list).
   const applyServerResponse = (data) => {
-    applyDisabled(disabledArrayToObj(data?.disabled_advisors));
+    if (data?.disabled_advisors == null) {
+      const defaults = buildDefaultDisabledFromConfig(
+        personaItems,
+        config?.personas?.default_enabled_advisors,
+      );
+      if (defaults) {
+        applyDisabled(defaults);
+      } else {
+        applyDisabled({});
+      }
+    } else {
+      applyDisabled(disabledArrayToObj(data.disabled_advisors));
+    }
     if (Array.isArray(data?.available_advisors)) {
       setAvailableAdvisors(data.available_advisors);
     }
@@ -256,6 +280,21 @@ export const AppConfigProvider = ({ children }) => {
     hydrateAdvisorPreferences();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Apply config-driven defaults before the server responds (new / guest sessions).
+  useEffect(() => {
+    if (!config?.personas?.default_enabled_advisors?.length) return;
+    const token = getAuthToken();
+    if (token) return;
+    const defaults = buildDefaultDisabledFromConfig(
+      personaItems,
+      config.personas.default_enabled_advisors,
+    );
+    if (defaults && Object.keys(disabledAdvisors).length === 0) {
+      applyDisabled(defaults);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, personaItems]);
 
   // Inject the primary colour as a CSS custom property on <html> so it is
   // available everywhere without prop-drilling.

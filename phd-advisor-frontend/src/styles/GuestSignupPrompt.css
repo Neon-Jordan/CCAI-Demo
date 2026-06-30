@@ -1,0 +1,84 @@
+.guest-signup-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 768px;
+  margin: 0 16px 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-secondary);
+  box-sizing: border-box;
+}
+
+.guest-signup-prompt-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.guest-signup-prompt-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent-primary);
+}
+
+.guest-signup-prompt-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.guest-signup-prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.guest-signup-prompt-cta {
+  border: none;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--accent-primary);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.guest-signup-prompt-cta:hover {
+  opacity: 0.92;
+}
+
+.guest-signup-prompt-dismiss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.guest-signup-prompt-dismiss:hover {
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.guest-signup-prompt--limit {
+  border-color: #F59E0B55;
+  background: #FFFBEB;
+}
+
+[data-theme="dark"] .guest-signup-prompt--limit {
+  background: rgba(245, 158, 11, 0.08);
+}

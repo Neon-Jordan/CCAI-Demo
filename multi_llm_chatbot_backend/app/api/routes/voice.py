@@ -15,6 +15,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.core.auth import get_current_active_user
+from app.core.guest import assert_guest_feature_allowed
 from app.models.user import User
 from app.config import get_settings
 
@@ -181,6 +182,7 @@ async def transcribe_audio(
     @param current_user: The authenticated user making the request
     @return: A dictionary with the transcribed text under key "text"
     """
+    assert_guest_feature_allowed(current_user, "voice")
     contents = await audio.read()
     if not contents:
         return {"text": ""}
@@ -231,6 +233,7 @@ async def text_to_speech(
     @param current_user: The authenticated user making the request
     @return: A Response containing the synthesized audio in WAV format
     """
+    assert_guest_feature_allowed(current_user, "voice")
     raw = req.text.strip()
     if not raw:
         raise HTTPException(status_code=400, detail="Text is required")

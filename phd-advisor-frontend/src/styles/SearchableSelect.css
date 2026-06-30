@@ -1,0 +1,97 @@
+.searchable-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.searchable-select-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+}
+
+.searchable-select-control {
+  position: relative;
+}
+
+.searchable-select-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  font-size: 15px;
+  background: var(--input-bg, #fff);
+  color: var(--text-primary, #111827);
+}
+
+.searchable-select-control.open .searchable-select-input {
+  border-color: var(--primary-color, #2563eb);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.searchable-select-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--popover-bg, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.searchable-select-option {
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text-primary, #111827);
+}
+
+.searchable-select-option.highlighted,
+.searchable-select-option:hover {
+  background: var(--hover-bg, #eff6ff);
+}
+
+.searchable-select-option.selected {
+  font-weight: 600;
+}
+
+.searchable-select-empty {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  padding: 12px;
+  font-size: 14px;
+  color: var(--text-muted, #6b7280);
+  background: var(--popover-bg, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+}
+
+[data-theme='dark'] .searchable-select-input {
+  background: #1f2937;
+  border-color: #374151;
+  color: #f9fafb;
+}
+
+[data-theme='dark'] .searchable-select-list,
+[data-theme='dark'] .searchable-select-empty {
+  background: #1f2937;
+  border-color: #374151;
+}
+
+[data-theme='dark'] .searchable-select-option.highlighted,
+[data-theme='dark'] .searchable-select-option:hover {
+  background: #374151;
+}
