@@ -102,32 +102,32 @@ class PhdCanvas(BaseModel):
     def _get_section_title(self, section_key: str) -> str:
         """Get human-readable title for section"""
         titles = {
-            "research_progress": "Research Progress & Milestones",
-            "methodology": "Research Methods & Approach", 
-            "theoretical_framework": "Theoretical Foundations",
+            "research_progress": "Degree Progress & Milestones",
+            "methodology": "Academic Planning",
+            "theoretical_framework": "Goals & Interests",
             "challenges_obstacles": "Challenges & Solutions",
             "next_steps": "Action Items & Next Steps",
             "writing_communication": "Writing & Communication",
-            "career_development": "Academic Career Planning",
-            "literature_review": "Literature & Sources",
-            "data_analysis": "Data & Analysis",
-            "motivation_mindset": "Motivation & Mindset"
+            "career_development": "Career & Internships",
+            "literature_review": "Campus Resources",
+            "data_analysis": "Study Habits & Performance",
+            "motivation_mindset": "Well-being & Motivation"
         }
         return titles.get(section_key, section_key.replace("_", " ").title())
     
     def _get_section_description(self, section_key: str) -> str:
         """Get description for each section"""
         descriptions = {
-            "research_progress": "Key milestones, accomplishments, and timeline updates",
-            "methodology": "Research design decisions and methodological insights",
-            "theoretical_framework": "Theoretical perspectives and conceptual foundations",
+            "research_progress": "Course progress, milestones, and degree requirements",
+            "methodology": "Course selection, prerequisites, and schedule decisions",
+            "theoretical_framework": "Major exploration and long-term academic interests",
             "challenges_obstacles": "Challenges faced and strategies for overcoming them",
             "next_steps": "Immediate action items and upcoming priorities",
             "writing_communication": "Writing strategies and communication insights",
-            "career_development": "Professional development and career planning",
-            "literature_review": "Literature gaps, sources, and review strategies",
-            "data_analysis": "Data collection and analysis approaches",
-            "motivation_mindset": "Motivational insights and mental health considerations"
+            "career_development": "Internships, jobs, and post-graduation planning",
+            "literature_review": "Campus services, programs, and support you've discussed",
+            "data_analysis": "Study strategies and academic performance insights",
+            "motivation_mindset": "Motivation, stress management, and well-being"
         }
         return descriptions.get(section_key, "General insights and guidance")
 

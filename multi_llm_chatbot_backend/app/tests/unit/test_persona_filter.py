@@ -1,7 +1,30 @@
 import unittest
-from app.core.persona_filter import get_available_persona_ids
+from app.core.persona_filter import get_available_persona_ids, resolve_user_disabled
 
 ALL_IDS = ["pragmatist", "theorist", "methodologist", "mentor", "critic"]
+
+
+class TestResolveUserDisabled(unittest.TestCase):
+
+    def test_explicit_user_prefs_preserved(self):
+        result = resolve_user_disabled(["theorist"], ALL_IDS, ["pragmatist"])
+        self.assertEqual(result, ["theorist"])
+
+    def test_null_user_prefs_uses_config_defaults(self):
+        result = resolve_user_disabled(
+            None, ALL_IDS, ["pragmatist", "methodologist"]
+        )
+        self.assertEqual(
+            result, ["theorist", "mentor", "critic"]
+        )
+
+    def test_null_user_prefs_without_config_defaults(self):
+        result = resolve_user_disabled(None, ALL_IDS, None)
+        self.assertIsNone(result)
+
+    def test_empty_config_defaults_treated_as_unset(self):
+        result = resolve_user_disabled(None, ALL_IDS, [])
+        self.assertIsNone(result)
 
 
 class TestGetAvailablePersonaIds(unittest.TestCase):

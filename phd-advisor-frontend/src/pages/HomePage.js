@@ -1,18 +1,42 @@
 import React from 'react';
-import { MessageCircle, ArrowRight } from 'lucide-react';
+import { MessageCircle, ArrowRight, LogIn } from 'lucide-react';
 import AdvisorCard from '../components/AdvisorCard';
 import ThemeToggle from '../components/ThemeToggle';
 import CopyrightNotice from '../components/CopyrightNotice';
 import { useAppConfig } from '../contexts/AppConfigContext';
 
-const HomePage = ({ onNavigateToChat, isAuthenticated }) => {
+const HomePage = ({
+  onTryGuest,
+  onNavigateToAuth,
+  onNavigateToSignup,
+  onNavigateToChat,
+  isAuthenticated,
+  isGuest,
+}) => {
   const { config, advisors, resolveIcon } = useAppConfig();
+  const guestEnabled = config?.guest?.enabled;
 
   const UsersIcon = resolveIcon('Users');
 
+  const handlePrimaryCta = async () => {
+    if (isAuthenticated && !isGuest) {
+      onNavigateToChat();
+      return;
+    }
+    if (guestEnabled) {
+      try {
+        await onTryGuest();
+      } catch (err) {
+        console.error(err);
+        alert(err.message || 'Could not start demo session.');
+      }
+      return;
+    }
+    onNavigateToAuth();
+  };
+
   return (
     <div className="homepage">
-      {/* Header */}
       <header className="header">
         <div className="header-content">
           <div className="header-left">
@@ -25,12 +49,16 @@ const HomePage = ({ onNavigateToChat, isAuthenticated }) => {
             </div>
           </div>
           <div className="header-right">
+            {!isAuthenticated && (
+              <button type="button" className="header-auth-link" onClick={onNavigateToAuth}>
+                Sign in
+              </button>
+            )}
             <ThemeToggle />
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
       <main className="main">
         <div className="hero-section">
           <h2 className="hero-title">
@@ -40,24 +68,41 @@ const HomePage = ({ onNavigateToChat, isAuthenticated }) => {
           <p className="hero-subtitle">
             {config.homepage.description}
           </p>
-          <button
-            onClick={onNavigateToChat}
-            className="cta-button"
-          >
-            <MessageCircle className="cta-icon" />
-            <span>{isAuthenticated ? 'Continue Conversation' : 'Start Conversation'}</span>
-            <ArrowRight className="cta-arrow" />
-          </button>
+          <div className="hero-cta-row">
+            <button
+              type="button"
+              onClick={handlePrimaryCta}
+              className="cta-button"
+            >
+              <MessageCircle className="cta-icon" />
+              <span>
+                {isAuthenticated && !isGuest
+                  ? 'Continue Conversation'
+                  : guestEnabled
+                    ? 'Try it now — no account'
+                    : 'Start Conversation'}
+              </span>
+              <ArrowRight className="cta-arrow" />
+            </button>
+            {guestEnabled && !isAuthenticated && (
+              <button
+                type="button"
+                onClick={onNavigateToSignup}
+                className="cta-button cta-button-secondary"
+              >
+                <LogIn className="cta-icon" />
+                <span>Create account</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Advisors Grid */}
         <div className="advisors-grid">
           {Object.entries(advisors).map(([id, advisor]) => (
             <AdvisorCard key={id} advisor={advisor} advisorId={id} />
           ))}
         </div>
 
-        {/* Features Section */}
         <div className="features-section">
           <h3 className="features-title">{config.homepage.features_title}</h3>
           <div className="features-grid">
@@ -78,7 +123,6 @@ const HomePage = ({ onNavigateToChat, isAuthenticated }) => {
           </div>
         </div>
       </main>
-      {/* Footer */}
       <footer className="footer">
         <div className="footer-content">
           <CopyrightNotice />

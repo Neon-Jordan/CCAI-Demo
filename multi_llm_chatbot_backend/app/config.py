@@ -94,6 +94,43 @@ class OnboardingConfig(BaseModel):
     tour_body: str = ""
 
 
+class CanvasConfig(BaseModel):
+    page_title: str = "Degree Progress Canvas"
+    subtitle: str = "Your academic plan at a glance"
+
+
+class ProfileIntakeConfig(BaseModel):
+    title: str = "Quick personalization"
+    subtitle: str = "Help your advisors tailor guidance to you."
+    grade_levels: List[AcademicStage] = Field(
+        default_factory=lambda: [
+            AcademicStage(value="incoming-freshman", label="Incoming Freshman"),
+            AcademicStage(value="freshman", label="Freshman"),
+            AcademicStage(value="sophomore", label="Sophomore"),
+            AcademicStage(value="junior", label="Junior"),
+            AcademicStage(value="senior", label="Senior"),
+            AcademicStage(value="other", label="Other"),
+        ]
+    )
+
+
+class GuestSampleProfileConfig(BaseModel):
+    academic_stage: str = "sophomore"
+    research_area: str = "Computer Science"
+    institution: str = "CU Boulder"
+
+
+class GuestConfig(BaseModel):
+    enabled: bool = False
+    max_messages: int = 15
+    jwt_expiry_hours: int = 24
+    signup_prompt_after_messages: int = 5
+    disabled_features: List[str] = Field(
+        default_factory=lambda: ["canvas", "voice", "upload"]
+    )
+    sample_profile: GuestSampleProfileConfig = GuestSampleProfileConfig()
+
+
 class PersonaItemConfig(_IconValidatorMixin):
     id: str
     name: str
@@ -176,6 +213,8 @@ class PersonasConfig(BaseModel):
     config_dir: str = ""
     items: List[PersonaItemConfig] = []
     allowed_advisors: Optional[List[str]] = None
+    default_enabled_advisors: Optional[List[str]] = None
+    routing_top_k: int = 3
 
     @model_validator(mode='after')
     def _validate_allowed_advisors(self):
@@ -183,6 +222,15 @@ class PersonasConfig(BaseModel):
             raise ValueError(
                 "allowed_advisors must not be an empty list; "
                 "omit the setting or set to null to allow all advisors"
+            )
+        return self
+
+    @model_validator(mode='after')
+    def _validate_default_enabled_advisors(self):
+        if self.default_enabled_advisors is not None and len(self.default_enabled_advisors) == 0:
+            raise ValueError(
+                "default_enabled_advisors must not be an empty list; "
+                "omit the setting or set to null to enable all advisors by default"
             )
         return self
 
@@ -334,6 +382,9 @@ class AppSettings(BaseModel):
     login: LoginConfig = LoginConfig()
     chat_page: ChatPageConfig = ChatPageConfig()
     onboarding: OnboardingConfig = OnboardingConfig()
+    canvas: CanvasConfig = CanvasConfig()
+    guest: GuestConfig = GuestConfig()
+    profile_intake: ProfileIntakeConfig = ProfileIntakeConfig()
     personas: PersonasConfig = PersonasConfig()
     orchestrator: OrchestratorConfig = OrchestratorConfig()
     auth: AuthConfig = AuthConfig()
@@ -362,8 +413,17 @@ class AppSettings(BaseModel):
             "login": self.login.dict(),
             "chat_page": self.chat_page.dict(),
             "onboarding": self.onboarding.dict(),
+            "canvas": self.canvas.dict(),
+            "profile_intake": self.profile_intake.dict(),
+            "guest": {
+                "enabled": self.guest.enabled,
+                "max_messages": self.guest.max_messages,
+                "signup_prompt_after_messages": self.guest.signup_prompt_after_messages,
+            },
             "personas": {
                 "items": [p.to_frontend_config() for p in persona_items],
+                "default_enabled_advisors": self.personas.default_enabled_advisors,
+                "routing_top_k": self.personas.routing_top_k,
             },
             "version": __version__,
         }

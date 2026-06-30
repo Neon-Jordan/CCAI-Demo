@@ -17,9 +17,23 @@ import '../styles/EnhancedChatInput.css';
 import AdvisorStatusDropdown from '../components/AdvisorStatusDropdown';
 import AdvisorCarousel from '../components/AdvisorCarousel';
 import OnboardingTour from '../components/OnboardingTour';
+import ProfileIntakeStep, { isProfileIntakeSkipped } from '../components/ProfileIntakeStep';
+import GuestSignupPrompt, {
+  dismissGuestSignupPrompt,
+  isGuestSignupDismissed,
+} from '../components/GuestSignupPrompt';
 
-const ChatPage = ({ user, authToken, onNavigateToHome, onNavigateToCanvas, onSignOut, onUserUpdate }) => {
-  const { config, advisors, getAdvisorColors } = useAppConfig();
+const ChatPage = ({
+  user,
+  authToken,
+  isGuest = false,
+  onNavigateToHome,
+  onNavigateToCanvas,
+  onNavigateToSignup,
+  onSignOut,
+  onUserUpdate,
+}) => {
+  const { config, advisors, getAdvisorColors, hydrateAdvisorPreferences } = useAppConfig();
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [thinkingAdvisors, setThinkingAdvisors] = useState([]);
@@ -34,6 +48,31 @@ const ChatPage = ({ user, authToken, onNavigateToHome, onNavigateToCanvas, onSig
   const [availableBackends, setAvailableBackends] = useState([]);
   const [isProviderSwitching, setIsProviderSwitching] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [guestPromptDismissed, setGuestPromptDismissed] = useState(isGuestSignupDismissed);
+  const [guestLimitReached, setGuestLimitReached] = useState(false);
+  const [tourFinished, setTourFinished] = useState(false);
+  const [intakeDismissed, setIntakeDismissed] = useState(isProfileIntakeSkipped);
+
+  const hasCompleteProfile = Boolean(user?.academicStage && user?.researchArea);
+  const showProfileIntake = tourFinished && !hasCompleteProfile && !intakeDismissed;
+
+  const guestPromptThreshold = config?.guest?.signup_prompt_after_messages ?? 5;
+  const guestUserMessageCount = messages.filter((m) => m.type === 'user').length;
+  const showGuestSignupPrompt = isGuest
+    && !guestPromptDismissed
+    && !guestLimitReached
+    && guestUserMessageCount >= guestPromptThreshold;
+
+  const recordGuestMessageSent = () => {
+    if (!isGuest || !user || !onUserUpdate) return;
+    const remaining = user.guest_messages_remaining;
+    if (typeof remaining === 'number') {
+      onUserUpdate({
+        ...user,
+        guest_messages_remaining: Math.max(0, remaining - 1),
+      });
+    }
+  };
   const [uploadedDocuments, setUploadedDocuments] = useState([]);
   const messagesEndRef = useRef(null);
   const { isDark } = useTheme();
@@ -82,6 +121,10 @@ const ChatPage = ({ user, authToken, onNavigateToHome, onNavigateToCanvas, onSig
   useEffect(() => {
     if (authToken) fetchCurrentProvider();
   }, [authToken]);
+
+  useEffect(() => {
+    if (authToken) hydrateAdvisorPreferences();
+  }, [authToken, hydrateAdvisorPreferences]);
 
   const fetchCurrentProvider = async () => {
     try {
@@ -399,7 +442,21 @@ const handleNewChat = async (sessionId = null) => {
         response_mode: responseMode,
       }),
     });
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    if (!response.ok) {
+      let detail = `HTTP error! status: ${response.status}`;
+      try {
+        const body = await response.json();
+        if (typeof body.detail === 'string') {
+          detail = body.detail;
+        }
+      } catch {
+        /* ignore parse errors */
+      }
+      const err = new Error(detail);
+      err.status = response.status;
+      throw err;
+    }
+    recordGuestMessageSent();
     return response;
   };
 
@@ -612,10 +669,13 @@ const handleNewChat = async (sessionId = null) => {
 
     } catch (error) {
       console.error('Error sending message:', error);
+      if (isGuest && error.status === 403) {
+        setGuestLimitReached(true);
+      }
       setMessages(prev => [...prev, {
         id: generateMessageId(),
         type: 'error',
-        content: `Failed to send message: ${error.message}`,
+        content: error.message || `Failed to send message: ${error.message}`,
         timestamp: new Date()
       }]);
     } finally {
@@ -670,9 +730,21 @@ const handleNewChat = async (sessionId = null) => {
     });
 
     if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`);
+      let detail = `HTTP error! Status: ${response.status}`;
+      try {
+        const body = await response.json();
+        if (typeof body.detail === 'string') {
+          detail = body.detail;
+        }
+      } catch {
+        /* ignore */
+      }
+      const err = new Error(detail);
+      err.status = response.status;
+      throw err;
     }
 
+    recordGuestMessageSent();
     const data = await response.json();
 
     if (data.type === 'advisor_reply') {
@@ -690,10 +762,13 @@ const handleNewChat = async (sessionId = null) => {
 
   } catch (error) {
     console.error('Error replying to advisor:', error);
+    if (isGuest && error.status === 403) {
+      setGuestLimitReached(true);
+    }
     const errorMessage = {
       id: generateMessageId(),
       type: 'error',
-      content: 'Sorry, I encountered an error with your reply. Please try again.',
+      content: error.message || 'Sorry, I encountered an error with your reply. Please try again.',
       timestamp: new Date()
     };
     setMessages(prev => [...prev, errorMessage]);
@@ -872,8 +947,8 @@ const handleNewChat = async (sessionId = null) => {
   const chatPlaceholder = config?.chat_page?.placeholder || "Ask your advisors anything...";
 
   return (
-    <OnboardingTour>
-    <div className="chat-page-with-sidebar">
+    <OnboardingTour onTourClose={() => setTourFinished(true)}>
+    <div className={`chat-page-with-sidebar${showProfileIntake ? ' chat-page--intake-open' : ''}`}>
       {/* Sidebar Component */}
       <Sidebar
         user={user}
@@ -884,6 +959,8 @@ const handleNewChat = async (sessionId = null) => {
         onSignOut={onSignOut}
         onUserUpdate={onUserUpdate}
         authToken={authToken}
+        isGuest={isGuest}
+        onNavigateToSignup={onNavigateToSignup}
         onSidebarToggle={handleSidebarToggle}
         isMobileOpen={isMobileMenuOpen}
         onMobileToggle={setIsMobileMenuOpen}
@@ -1143,11 +1220,28 @@ const handleNewChat = async (sessionId = null) => {
               </div>
             )}
             
+            {isGuest && guestLimitReached && (
+              <GuestSignupPrompt
+                variant="limit"
+                onCreateAccount={onNavigateToSignup}
+                onDismiss={() => setGuestPromptDismissed(true)}
+              />
+            )}
+            {showGuestSignupPrompt && (
+              <GuestSignupPrompt
+                onCreateAccount={onNavigateToSignup}
+                onDismiss={() => {
+                  dismissGuestSignupPrompt();
+                  setGuestPromptDismissed(true);
+                }}
+              />
+            )}
+
             <EnhancedChatInput
               onSendMessage={handleInputSubmit}
               onFileUploaded={handleFileUploaded}
               uploadedDocuments={uploadedDocuments}
-              isLoading={isLoading}
+              isLoading={isLoading || showProfileIntake}
               currentChatSessionId={currentSessionId}
               authToken={authToken}
               responseMode={responseMode}
@@ -1157,6 +1251,8 @@ const handleNewChat = async (sessionId = null) => {
                   ? `Reply to ${replyingTo.advisorName}...`
                   : chatPlaceholder
               }
+              disableUpload={isGuest}
+              disableVoice={isGuest}
             />
           </div>
         </div>
@@ -1174,6 +1270,17 @@ const handleNewChat = async (sessionId = null) => {
           isSaving={isProviderSwitching}
           onSubmitConfig={handleHybridSubmit}
           onClose={() => setIsSettingsOpen(false)}
+        />
+      )}
+
+      {showProfileIntake && (
+        <ProfileIntakeStep
+          authToken={authToken}
+          isGuest={isGuest}
+          onComplete={(updatedUser) => {
+            onUserUpdate?.(updatedUser);
+          }}
+          onSkip={() => setIntakeDismissed(true)}
         />
       )}
     </div>

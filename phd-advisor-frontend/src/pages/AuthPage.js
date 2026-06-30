@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Login from '../components/Login';
 import Signup from '../components/Signup';
 
-const AuthPage = ({ onAuthSuccess }) => {
-  const [isLogin, setIsLogin] = useState(true);
+const AuthPage = ({ onAuthSuccess, initialSignup = false }) => {
+  const [isLogin, setIsLogin] = useState(!initialSignup);
+
+  useEffect(() => {
+    setIsLogin(!initialSignup);
+  }, [initialSignup]);
 
   const handleNavigateToLogin = () => setIsLogin(true);
   const handleNavigateToSignup = () => setIsLogin(false);
@@ -11,12 +15,12 @@ const AuthPage = ({ onAuthSuccess }) => {
   return (
     <>
       {isLogin ? (
-        <Login 
+        <Login
           onNavigateToSignup={handleNavigateToSignup}
           onNavigateToHome={onAuthSuccess}
         />
       ) : (
-        <Signup 
+        <Signup
           onNavigateToLogin={handleNavigateToLogin}
           onNavigateToHome={onAuthSuccess}
         />

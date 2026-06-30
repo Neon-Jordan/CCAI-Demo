@@ -80,6 +80,8 @@ class User(BaseModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     last_login: Optional[datetime] = None
     is_active: bool = True
+    is_guest: bool = False
+    guest_messages_used: int = 0
 
 class UserResponse(BaseModel):
     id: str
@@ -90,6 +92,8 @@ class UserResponse(BaseModel):
     researchArea: Optional[str] = None
     created_at: datetime
     last_login: Optional[datetime] = None
+    is_guest: bool = False
+    guest_messages_remaining: Optional[int] = None
 
 MessageType = Literal[
     "user", "advisor", "error", "clarification", "document_upload", "system",

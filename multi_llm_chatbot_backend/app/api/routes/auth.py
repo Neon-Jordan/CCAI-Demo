@@ -14,7 +14,10 @@ from app.core.auth import (
     ACCESS_TOKEN_EXPIRE_MINUTES
 )
 from app.core.database import get_database
+from app.config import get_settings
 import logging
+import secrets
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +40,8 @@ class ChangePasswordRequest(BaseModel):
 class UpdateProfileRequest(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+    academic_stage: Optional[str] = None
+    research_area: Optional[str] = None
 
     @model_validator(mode="after")
     def at_least_one_field(self):
@@ -44,7 +49,19 @@ class UpdateProfileRequest(BaseModel):
             self.first_name = self.first_name.strip() or None
         if self.last_name is not None:
             self.last_name = self.last_name.strip() or None
-        if self.first_name is None and self.last_name is None:
+        if self.research_area is not None:
+            self.research_area = self.research_area.strip() or None
+        if self.academic_stage is not None:
+            self.academic_stage = self.academic_stage.strip() or None
+        if all(
+            v is None
+            for v in (
+                self.first_name,
+                self.last_name,
+                self.academic_stage,
+                self.research_area,
+            )
+        ):
             raise ValueError("At least one field must be provided")
         return self
 
@@ -54,6 +71,67 @@ class DeleteAccountRequest(BaseModel):
 
 
 router = APIRouter()
+
+# NOTE (PR): IP-based rate limiting for POST /auth/guest should be added here
+# (e.g. slowapi / middleware keyed on client IP) to prevent mass guest JWT minting.
+
+
+@router.post("/guest", response_model=Token)
+async def create_guest_session():
+    """
+    Create an ephemeral guest demo account and return a short-lived JWT.
+    Disabled when guest.enabled is false in application config.
+    """
+    settings = get_settings()
+    guest_cfg = settings.guest
+    if not guest_cfg.enabled:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Guest demo mode is not available",
+        )
+
+    try:
+        db = get_database()
+        guest_id = uuid.uuid4().hex[:12]
+        email = f"guest+{guest_id}@example.com"
+        random_password = secrets.token_urlsafe(32)
+
+        user = User(
+            firstName="Guest",
+            lastName="",
+            email=email,
+            hashed_password=get_password_hash(random_password),
+            academicStage=None,
+            researchArea=None,
+            created_at=datetime.utcnow(),
+            is_active=True,
+            is_guest=True,
+            guest_messages_used=0,
+        )
+
+        result = await db.users.insert_one(user.dict(by_alias=True))
+        user.id = result.inserted_id
+
+        access_token = create_access_token(
+            data={"sub": str(user.id), "guest": True},
+            expires_delta=timedelta(hours=guest_cfg.jwt_expiry_hours),
+        )
+
+        return Token(
+            access_token=access_token,
+            token_type="bearer",
+            user=create_user_response(user),
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error creating guest session: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not start guest demo session",
+        )
+
 
 @router.post("/signup", response_model=Token)
 async def signup(user_data: UserCreate):
@@ -240,6 +318,10 @@ async def update_profile(
             updates["firstName"] = body.first_name
         if body.last_name is not None:
             updates["lastName"] = body.last_name
+        if body.academic_stage is not None:
+            updates["academicStage"] = body.academic_stage
+        if body.research_area is not None:
+            updates["researchArea"] = body.research_area
         db = get_database()
         await db.users.update_one({"_id": current_user.id}, {"$set": updates})
         updated_user = await db.users.find_one({"_id": current_user.id})

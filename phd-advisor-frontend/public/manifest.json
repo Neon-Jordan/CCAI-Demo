@@ -1,6 +1,6 @@
 {
-  "short_name": "AI Advisor Panel",
-  "name": "Neon AI Panel of Experts",
+  "short_name": "CU Advisor",
+  "name": "CU Undergraduate Advisor",
   "icons": [
     {
       "src": "favicon.ico",
@@ -20,6 +20,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#2563EB",
   "background_color": "#ffffff"
 }

@@ -16,8 +16,8 @@ const DEFAULT_FEATURES = [
   { Icon: BarChart3, label: 'Track your progress on a structured canvas' },
 ];
 const DEFAULT_CANVAS_STEP = {
-  title: 'PhD Progress Canvas',
-  body: 'A dashboard view of your PhD journey — research progress, methodology, next steps, all in one place.',
+  title: 'Degree Progress Canvas',
+  body: 'A dashboard view of your college journey — courses, advising insights, next steps, all in one place.',
 };
 
 const buildAdvisorBody = (advisors) => {
@@ -225,37 +225,41 @@ const makeButtons = (c) => {
 };
 
 // Auto-opens the tour, writes flag on close.
-const TourLauncher = () => {
+const TourLauncher = ({ onTourClose }) => {
   const { setIsOpen, isOpen } = useTour();
 
   useEffect(() => {
     const seen = localStorage.getItem(STORAGE_KEY) === 'true';
+    if (seen) {
+      onTourClose?.();
+    }
     if (TESTING_ONBOARDING || !seen) {
       const t = setTimeout(() => setIsOpen(true), 400);
       return () => clearTimeout(t);
     }
-  }, [setIsOpen]);
+  }, [setIsOpen, onTourClose]);
 
   useEffect(() => {
     if (!isOpen) {
       if (sessionStorage.getItem('__tourStarted__')) {
         localStorage.setItem(STORAGE_KEY, 'true');
+        onTourClose?.();
       }
     } else {
       sessionStorage.setItem('__tourStarted__', '1');
     }
-  }, [isOpen]);
+  }, [isOpen, onTourClose]);
 
   return null;
 };
 
-const OnboardingTour = ({ children }) => {
+const OnboardingTour = ({ children, onTourClose }) => {
   const { isDark } = useTheme();
   const { config, advisors, resolveIcon } = useAppConfig();
   const c = useMemo(() => palette(isDark), [isDark]);
 
   const stepData = useMemo(() => ({
-    title: config?.app?.title || 'PhD Advisory Panel',
+    title: config?.app?.title || 'CU Undergraduate Advisor',
     subtitle: config?.app?.subtitle || 'AI-Powered Guidance',
     features: buildFeatures(config, resolveIcon),
     advisorBody: buildAdvisorBody(advisors),
@@ -311,7 +315,7 @@ const OnboardingTour = ({ children }) => {
         navigation: (base) => ({ ...base, gap: 7 }),
       }}
     >
-      <TourLauncher />
+      <TourLauncher onTourClose={onTourClose} />
       {children}
     </TourProvider>
   );

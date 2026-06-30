@@ -8,7 +8,7 @@ from app.config import get_settings
 from app.core.auth import get_current_active_user
 from app.core.bootstrap import chat_orchestrator
 from app.core.database import get_database
-from app.core.persona_filter import get_available_persona_ids
+from app.core.persona_filter import get_available_persona_ids, resolve_user_disabled
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -26,12 +26,20 @@ class AdvisorPreferencesResponse(BaseModel):
 
 
 def _build_response(user: User) -> AdvisorPreferencesResponse:
+    persona_cfg = get_settings().personas
+    registered_ids = chat_orchestrator.list_personas()
+    effective_disabled = resolve_user_disabled(
+        user.disabled_advisors,
+        registered_ids,
+        persona_cfg.default_enabled_advisors,
+    )
     available = get_available_persona_ids(
-        registered_ids=chat_orchestrator.list_personas(),
-        system_allowed=get_settings().personas.allowed_advisors,
+        registered_ids=registered_ids,
+        system_allowed=persona_cfg.allowed_advisors,
+        user_disabled=effective_disabled,
     )
     return AdvisorPreferencesResponse(
-        disabled_advisors=user.disabled_advisors,
+        disabled_advisors=effective_disabled,
         available_advisors=available,
     )
 

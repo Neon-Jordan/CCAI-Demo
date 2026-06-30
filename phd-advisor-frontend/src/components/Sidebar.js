@@ -34,9 +34,12 @@ const Sidebar = ({
   refreshTrigger,
   onCurrentSessionDeleted,
   onOpenSettings,
+  isGuest = false,
+  onNavigateToSignup,
 }) => {
   const { config } = useAppConfig();
-  const canvasLabel = config?.app?.title ? `${config.app.title} Canvas` : 'Canvas';
+  const canvasLabel = config?.canvas?.page_title
+    || (config?.app?.title ? `${config.app.title} Canvas` : 'Degree Progress Canvas');
   const appVersion = config?.version;
   const [chatSessions, setChatSessions] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -219,8 +222,12 @@ const Sidebar = ({
                     <User size={20} />
                   </div>
                   <div className="user-details">
-                    <span className="user-name">{user.firstName} {user.lastName}</span>
-                    <span className="user-email">{user.email}</span>
+                    <span className="user-name">
+                      {isGuest ? 'Guest' : `${user.firstName} ${user.lastName}`.trim()}
+                    </span>
+                    <span className="user-email">
+                      {isGuest ? 'Demo session' : user.email}
+                    </span>
                   </div>
                 </div>
                 
@@ -244,19 +251,32 @@ const Sidebar = ({
                     
                     {showUserMenu && (
                       <div className="user-menu">
-                        <button
-                          className="user-menu-item"
-                          onClick={() => {
-                            setShowUserMenu(false);
-                            onOpenSettings?.();
-                          }}
-                        >
-                          <Settings size={16} />
-                          <span>Settings</span>
-                        </button>
+                        {isGuest ? (
+                          <button
+                            className="user-menu-item"
+                            onClick={() => {
+                              setShowUserMenu(false);
+                              onNavigateToSignup?.();
+                            }}
+                          >
+                            <User size={16} />
+                            <span>Create account</span>
+                          </button>
+                        ) : (
+                          <button
+                            className="user-menu-item"
+                            onClick={() => {
+                              setShowUserMenu(false);
+                              onOpenSettings?.();
+                            }}
+                          >
+                            <Settings size={16} />
+                            <span>Settings</span>
+                          </button>
+                        )}
                         <button className="user-menu-item sign-out" onClick={onSignOut}>
                           <LogOut size={16} />
-                          <span>Sign Out</span>
+                          <span>{isGuest ? 'End demo' : 'Sign Out'}</span>
                         </button>
                       </div>
                     )}
@@ -284,6 +304,7 @@ const Sidebar = ({
                 </button>
               </div>
 
+              {!isGuest && (
               <button 
                 className="sidebar-canvas-btn"
                 onClick={onNavigateToCanvas}
@@ -292,6 +313,7 @@ const Sidebar = ({
                 <FileText size={18} />
                 {!isCollapsed && <span>{canvasLabel}</span>}
               </button>
+              )}
             </>
           )}
 
@@ -313,6 +335,7 @@ const Sidebar = ({
               >
                 <SquarePen size={20} />
               </button>
+              {!isGuest && (
               <button 
                 className="sidebar-canvas-btn"
                 onClick={onNavigateToCanvas}
@@ -321,6 +344,7 @@ const Sidebar = ({
                 <FileText size={20} />
                 {!isCollapsed && <span>{canvasLabel}</span>}
               </button>
+              )}
             </div>
           )}
         </div>

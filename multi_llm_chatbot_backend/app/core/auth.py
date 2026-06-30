@@ -9,6 +9,7 @@ from bson import ObjectId
 from app.core.database import get_database
 from app.models.user import User, UserResponse
 from app.config import get_settings
+from app.core.guest import guest_messages_remaining
 
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -66,6 +67,8 @@ async def authenticate_user(email: str, password: str) -> Optional[User]:
     user = await get_user_by_email(email)
     if not user:
         return None
+    if user.is_guest:
+        return None
     if not verify_password(password, user.hashed_password):
         return None
     return user
@@ -114,5 +117,7 @@ def create_user_response(user: User) -> UserResponse:
         academicStage=user.academicStage,
         researchArea=user.researchArea,
         created_at=user.created_at,
-        last_login=user.last_login
+        last_login=user.last_login,
+        is_guest=user.is_guest,
+        guest_messages_remaining=guest_messages_remaining(user),
     )
